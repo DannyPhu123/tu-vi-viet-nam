@@ -1,0 +1,12 @@
+{
+  "name": "tu-vi-viet-nam",
+  "version": "1.0.0",
+  "description": "Tử Vi Việt Nam — web lập lá số Tử Vi Đẩu Số + app Android (Capacitor)",
+  "author": "Danny Phu",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3"
+  }
+}
