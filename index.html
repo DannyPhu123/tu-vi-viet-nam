@@ -106,8 +106,12 @@
       .board{
         display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:1fr;
         border:2px solid var(--gold-deep); background:var(--gold); gap:2px; border-radius:6px; overflow:hidden;
-        box-shadow:var(--shadow);
+        box-shadow:var(--shadow); position:relative;
       }
+      /* Đường Tam Chiếu của cung Mệnh: phủ trên lưới, không chặn thao tác */
+      .tamchieu{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:6; }
+      .tamchieu .tc-tri{ fill:rgba(201,162,39,.08); stroke:var(--gold-deep); stroke-width:1.6; stroke-opacity:.6; stroke-linejoin:round; }
+      .tamchieu .tc-diag{ stroke:var(--gold-deep); stroke-width:1.6; stroke-opacity:.6; stroke-dasharray:7 5; }
       .cell{
         background:var(--paper); padding:7px 8px 8px; min-height:158px; position:relative;
         display:flex; flex-direction:column; overflow:hidden;
@@ -435,6 +439,7 @@
         <div class="legend">
           <span><b>(M)</b> Miếu</span><span><b>(V)</b> Vượng</span><span><b>(Đ)</b> Đắc</span><span><b>(B)</b> Bình</span><span><b>(H)</b> Hãm</span>
           <span>Sao <b style="color:var(--cat)">xanh</b> là cát tinh, sao <b style="color:var(--hung)">đỏ</b> là hung/sát tinh.</span>
+          <span><b style="color:var(--gold-deep)">Đường Tam Chiếu:</b> các đường vàng kim nối tâm cung Mệnh với hai cung tam hợp (thành tam giác) và đường đứt nét tới cung xung chiếu, xuyên qua Thiên Bàn — chỉ vẽ cho nhóm tam phương tứ chính của cung Mệnh.</span>
           <span id="layerNote">Lớp Áo Bí và Toàn Thư chỉ để đối chiếu, không tính điểm.</span>
         </div>
         <div class="formfoot no-print">
@@ -1491,6 +1496,23 @@ function renderBoard(chart){
     + '<tr><td class="k">Lai nhân</td><td class="v">Cung ' + chart.palName[chart.laiNhan] + " (" + CAN[chart.palCan[chart.laiNhan]] + " " + CHI[chart.laiNhan] + ')</td></tr>'
     + '<tr><td class="k">Thân cư</td><td class="v">' + chart.palName[chart.than] + (chart.than === chart.menh ? " (Thân mệnh đồng cung)" : "") + '</td></tr>'
     + '</table></div>';
+  /* Đường Tam Chiếu của cung Mệnh: tam giác tam hợp (Mệnh, Mệnh+4, Mệnh+8)
+     + đường chéo xung chiếu (Mệnh -> Mệnh+6) xuyên qua Thiên Bàn.
+     Tọa độ = tâm các ô theo posMap, trên khung viewBox 400x400 (mỗi ô 100x100). */
+  function tcCenter(b){
+    var p = posMap[b];
+    return [(p[1] - 0.5) * 100, (p[0] - 0.5) * 100];
+  }
+  var tcM = tcCenter(chart.menh);
+  var tc4 = tcCenter(mod(chart.menh + 4, 12));
+  var tc8 = tcCenter(mod(chart.menh + 8, 12));
+  var tc6 = tcCenter(mod(chart.menh + 6, 12));
+  html += '<svg class="tamchieu" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    + '<polygon class="tc-tri" vector-effect="non-scaling-stroke" points="'
+    + tcM[0] + "," + tcM[1] + " " + tc4[0] + "," + tc4[1] + " " + tc8[0] + "," + tc8[1] + '"/>'
+    + '<line class="tc-diag" vector-effect="non-scaling-stroke" x1="' + tcM[0] + '" y1="' + tcM[1]
+    + '" x2="' + tc6[0] + '" y2="' + tc6[1] + '"/>'
+    + '</svg>';
   board.innerHTML = html;
 }
 function pad2(n){ return (n < 10 ? "0" : "") + n; }
@@ -2558,6 +2580,28 @@ function drawChartCanvas(chart){
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
     ctx.beginPath(); ctx.moveTo(tx, ry - 9); ctx.lineTo(tx + twd, ry - 9); ctx.stroke(); ctx.setLineDash([]);
   });
+  /* Đường Tam Chiếu của cung Mệnh — vẽ cuối cùng, trên cả Thiên Bàn:
+     tam giác nối tâm 3 cung tam hợp (Mệnh, Mệnh+4, Mệnh+8) và đường chéo
+     từ Mệnh tới cung xung chiếu (Mệnh+6) xuyên qua Thiên Bàn ở giữa.
+     Màu vàng kim mờ, nét mảnh để chữ trong các cung vẫn đọc được. */
+  function tcCellCenter(b){
+    var xy2 = cellXY(posMap[b]);
+    return [xy2[0] + CW / 2, xy2[1] + CH / 2];
+  }
+  var tcCM = tcCellCenter(chart.menh);
+  var tcC4 = tcCellCenter(mod(chart.menh + 4, 12));
+  var tcC8 = tcCellCenter(mod(chart.menh + 8, 12));
+  var tcC6 = tcCellCenter(mod(chart.menh + 6, 12));
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(tcCM[0], tcCM[1]); ctx.lineTo(tcC4[0], tcC4[1]); ctx.lineTo(tcC8[0], tcC8[1]); ctx.closePath();
+  ctx.globalAlpha = 0.07; ctx.fillStyle = C.gold; ctx.fill();
+  ctx.globalAlpha = 0.45; ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.setLineDash([16, 11]);
+  ctx.beginPath(); ctx.moveTo(tcCM[0], tcCM[1]); ctx.lineTo(tcC6[0], tcC6[1]); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
   return cv;
 }
 function showChartImgPanel(){
